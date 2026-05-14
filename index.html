@@ -1,0 +1,424 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quantum Shadow Arena</title>
+
+<style>
+body{
+margin:0;
+overflow:hidden;
+background:#050816;
+font-family:Arial;
+color:white;
+}
+
+canvas{
+display:block;
+}
+
+.ui{
+position:absolute;
+top:15px;
+left:15px;
+background:rgba(0,0,0,0.6);
+padding:15px;
+border-radius:12px;
+width:280px;
+backdrop-filter:blur(10px);
+}
+
+button{
+padding:10px 15px;
+border:none;
+background:#4f46e5;
+color:white;
+border-radius:8px;
+cursor:pointer;
+margin-top:10px;
+width:100%;
+}
+
+h1{
+font-size:22px;
+margin-top:0;
+}
+
+.stat{
+margin-bottom:8px;
+}
+
+.instructions{
+font-size:14px;
+line-height:1.5;
+opacity:0.9;
+}
+</style>
+</head>
+
+<body>
+
+<div class="ui">
+
+<h1>⚡ Quantum Shadow Arena</h1>
+
+<div class="stat">Energy: <span id="energy">100</span></div>
+
+<div class="stat">Shadows Captured: <span id="score">0</span></div>
+
+<div class="stat">Reality Stability: <span id="stability">100</span>%</div>
+
+<div class="instructions">
+WASD → Move<br>
+SPACE → Quantum Pulse<br>
+Collect glowing fragments.<br>
+Avoid unstable shadows.<br>
+Each pulse changes reality physics.
+</div>
+
+<button onclick="restartGame()">Restart Simulation</button>
+
+</div>
+
+<canvas id="game"></canvas>
+
+<script>
+
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+let gravity = 0.2;
+
+const player = {
+x:200,
+y:200,
+size:20,
+speed:5,
+energy:100,
+vx:0,
+vy:0
+};
+
+let score = 0;
+let stability = 100;
+
+const keys = {};
+
+const fragments = [];
+const shadows = [];
+
+function random(min,max){
+return Math.random()*(max-min)+min;
+}
+
+function spawnFragment(){
+
+fragments.push({
+x:random(50,canvas.width-50),
+y:random(50,canvas.height-50),
+size:10,
+pulse:Math.random()*100
+});
+
+}
+
+function spawnShadow(){
+
+shadows.push({
+x:random(50,canvas.width-50),
+y:random(50,canvas.height-50),
+size:25,
+speed:random(1,3),
+dx:Math.random()>0.5?1:-1,
+dy:Math.random()>0.5?1:-1
+});
+
+}
+
+for(let i=0;i<8;i++) spawnFragment();
+
+for(let i=0;i<5;i++) spawnShadow();
+
+window.addEventListener("keydown",e=>{
+keys[e.key.toLowerCase()] = true;
+
+if(e.code === "Space"){
+quantumPulse();
+}
+});
+
+window.addEventListener("keyup",e=>{
+keys[e.key.toLowerCase()] = false;
+});
+
+function quantumPulse(){
+
+if(player.energy <= 0) return;
+
+gravity = random(-0.3,0.5);
+
+player.energy -= 10;
+
+stability -= 5;
+
+shadows.forEach(s=>{
+s.speed = random(0.5,5);
+});
+
+flash();
+}
+
+function flash(){
+
+ctx.fillStyle = "rgba(255,255,255,0.4)";
+ctx.fillRect(0,0,canvas.width,canvas.height);
+
+}
+
+function updatePlayer(){
+
+if(keys["w"]) player.vy -= player.speed;
+if(keys["s"]) player.vy += player.speed;
+if(keys["a"]) player.vx -= player.speed;
+if(keys["d"]) player.vx += player.speed;
+
+player.vy += gravity;
+
+player.x += player.vx * 0.1;
+player.y += player.vy * 0.1;
+
+player.vx *= 0.9;
+player.vy *= 0.9;
+
+if(player.x < 0) player.x = 0;
+if(player.x > canvas.width) player.x = canvas.width;
+
+if(player.y < 0) player.y = 0;
+if(player.y > canvas.height) player.y = canvas.height;
+
+}
+
+function updateShadows(){
+
+shadows.forEach(s=>{
+
+s.x += s.speed * s.dx;
+s.y += s.speed * s.dy;
+
+if(s.x < 0 || s.x > canvas.width){
+s.dx *= -1;
+}
+
+if(s.y < 0 || s.y > canvas.height){
+s.dy *= -1;
+}
+
+const dist = Math.hypot(
+player.x - s.x,
+player.y - s.y
+);
+
+if(dist < player.size + s.size){
+
+stability -= 0.5;
+
+if(stability <= 0){
+gameOver();
+}
+
+}
+
+});
+
+}
+
+function collectFragments(){
+
+fragments.forEach((f,index)=>{
+
+const dist = Math.hypot(
+player.x - f.x,
+player.y - f.y
+);
+
+if(dist < player.size + f.size){
+
+score++;
+
+player.energy = Math.min(
+100,
+player.energy + 5
+);
+
+fragments.splice(index,1);
+
+spawnFragment();
+
+}
+
+});
+
+}
+
+function drawPlayer(){
+
+ctx.beginPath();
+ctx.fillStyle = "#38bdf8";
+ctx.shadowBlur = 20;
+ctx.shadowColor = "#38bdf8";
+ctx.arc(player.x,player.y,player.size,0,Math.PI*2);
+ctx.fill();
+
+}
+
+function drawFragments(){
+
+fragments.forEach(f=>{
+
+ctx.beginPath();
+
+ctx.fillStyle = "#22c55e";
+
+ctx.shadowBlur = 15;
+
+ctx.shadowColor = "#22c55e";
+
+ctx.arc(
+f.x,
+f.y,
+f.size + Math.sin(f.pulse)*2,
+0,
+Math.PI*2
+);
+
+ctx.fill();
+
+f.pulse += 0.1;
+
+});
+
+}
+
+function drawShadows(){
+
+shadows.forEach(s=>{
+
+ctx.beginPath();
+
+ctx.fillStyle = "#ef4444";
+
+ctx.shadowBlur = 25;
+
+ctx.shadowColor = "#ef4444";
+
+ctx.arc(s.x,s.y,s.size,0,Math.PI*2);
+
+ctx.fill();
+
+});
+
+}
+
+function drawBackground(){
+
+const gradient = ctx.createLinearGradient(
+0,0,
+canvas.width,
+canvas.height
+);
+
+gradient.addColorStop(0,"#050816");
+gradient.addColorStop(1,"#111827");
+
+ctx.fillStyle = gradient;
+
+ctx.fillRect(0,0,canvas.width,canvas.height);
+
+for(let i=0;i<120;i++){
+
+ctx.fillStyle = "rgba(255,255,255,0.4)";
+
+ctx.fillRect(
+Math.random()*canvas.width,
+Math.random()*canvas.height,
+1,
+1
+);
+
+}
+
+}
+
+function updateUI(){
+
+document.getElementById("energy").innerText =
+Math.floor(player.energy);
+
+document.getElementById("score").innerText =
+score;
+
+document.getElementById("stability").innerText =
+Math.floor(stability);
+
+}
+
+function gameOver(){
+
+alert(
+"Reality Collapsed! Score: " + score
+);
+
+restartGame();
+
+}
+
+function restartGame(){
+
+player.x = 200;
+player.y = 200;
+player.energy = 100;
+
+score = 0;
+stability = 100;
+
+fragments.length = 0;
+shadows.length = 0;
+
+for(let i=0;i<8;i++) spawnFragment();
+for(let i=0;i<5;i++) spawnShadow();
+
+}
+
+function loop(){
+
+drawBackground();
+
+updatePlayer();
+
+updateShadows();
+
+collectFragments();
+
+drawFragments();
+
+drawShadows();
+
+drawPlayer();
+
+updateUI();
+
+requestAnimationFrame(loop);
+
+}
+
+loop();
+
+</script>
+
+</body>
+</html>
